@@ -1,5 +1,7 @@
 use std::{cmp::Ordering, collections::BinaryHeap};
 
+type Distance = fn(&[f32], &[f32]) -> f32;
+
 fn euclidean_distance(a: &[f32], b: &[f32]) -> f32 {
     assert_eq!(
         a.len(),
@@ -24,8 +26,8 @@ impl Link<'_> {
         Link { vec, distance }
     }
 
-    fn new_with_distance<'a>(vec: &'a [f32], from: &[f32]) -> Link<'a> {
-        Link::new(vec, euclidean_distance(vec, from))
+    fn new_with_distance<'a>(vec: &'a [f32], from: &[f32], distance_fn: Distance) -> Link<'a> {
+        Link::new(vec, distance_fn(vec, from))
     }
 }
 impl<'a> PartialEq for Link<'a> {
@@ -60,11 +62,16 @@ impl Knn {
         self.data.push(vec);
     }
 
-    fn k_closest(&self, from: Vecf, k: usize) -> Vec<Link<'_>> {
+    fn k_closest(&self, from: Vecf, k: usize, distance_fn: Option<Distance>) -> Vec<Link<'_>> {
+        let distance_fn = match distance_fn {
+            Some(d) => d,
+            None => euclidean_distance,
+        };
+
         let mut pq: BinaryHeap<Link> = BinaryHeap::with_capacity(k);
 
         for v in self.data.iter() {
-            let link = Link::new_with_distance(v, &from);
+            let link = Link::new_with_distance(v, &from, distance_fn);
             pq.push(link);
 
             if pq.len() > k {
@@ -89,7 +96,7 @@ mod tests {
 
         let from = vec![1.0, 1.0];
         let k = 2;
-        let closest = knn.k_closest(from, k);
+        let closest = knn.k_closest(from, k, None);
 
         let expected_distances = [0.0, 2.0_f32.sqrt()];
         assert_eq!(closest.len(), k);
@@ -103,7 +110,7 @@ mod tests {
         knn.insert(vec![1.0]);
         knn.insert(vec![2.0]);
 
-        let closest = knn.k_closest(vec![0.0], 10);
+        let closest = knn.k_closest(vec![0.0], 10, None);
         assert_eq!(closest.len(), 2);
     }
 
@@ -117,7 +124,7 @@ mod tests {
 
         let from = vec![2.0];
         let k = 3;
-        let closest = knn.k_closest(from, k);
+        let closest = knn.k_closest(from, k, None);
 
         assert_eq!(closest.len(), k);
 
